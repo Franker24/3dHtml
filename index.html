@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor GLB Profesional</title>
+    <style>
+        body { margin: 0; background-color: #050505; font-family: sans-serif; overflow: hidden; }
+        
+        /* Barra de carga */
+        #loader {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            text-align: center;
+            z-index: 10;
+        }
+
+        #progress-bar {
+            width: 200px; height: 4px;
+            background: #333; margin-top: 10px;
+            border-radius: 2px;
+        }
+
+        #progress-inner {
+            width: 0%; height: 100%;
+            background: #ff4400;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div id="status">Cargando modelo...</div>
+        <div id="progress-bar"><div id="progress-inner"></div></div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // 1. CONFIGURACIÓN DEL RENDERER
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        // CRÍTICO PARA EL COLOR REAL:
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        // 2. ESCENA Y CÁMARA
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a0a);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 5);
+
+        // 3. ILUMINACIÓN (Sin esto el modelo sale negro)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1); // Luz general
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffffff, 2); // Luz de sol
+        mainLight.position.set(5, 5, 5);
+        scene.add(mainLight);
+
+        // 4. CONTROLES
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // 5. CARGA DEL MODELO GLB
+        const loader = new GLTFLoader();
+        const progressBar = document.getElementById('progress-inner');
+        const loaderDiv = document.getElementById('loader');
+
+        // REEMPLAZA AQUÍ EL NOMBRE DE TU ARCHIVO
+        loader.load(
+            './gaming_laptop.glb', 
+            (gltf) => {
+                const model = gltf.scene;
+                
+                // Centrado automático inteligente
+                const box = new THREE.Box3().setFromObject(model);
+                const center = box.getCenter(new THREE.Vector3());
+                model.position.sub(center);
+                
+                scene.add(model);
+                loaderDiv.style.display = 'none'; // Ocultar cargador
+                console.log("¡Éxito! Modelo cargado.");
+            },
+            (xhr) => {
+                const percent = (xhr.loaded / xhr.total) * 100;
+                progressBar.style.width = percent + '%';
+            },
+            (error) => {
+                console.error("ERROR DETECTADO:", error);
+                document.getElementById('status').innerText = "Error al cargar. Revisa la consola (F12).";
+                document.getElementById('status').style.color = "red";
+            }
+        );
+
+        // 6. ANIMACIÓN
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // 7. RESPONSIVE
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
